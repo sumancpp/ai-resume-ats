@@ -645,15 +645,152 @@ const CandidateDetails = () => {
           </div>
         </motion.div>
 
-        {/* MAIN 2-COLUMN DOSSIER GRID FOR PRINT/PDF CAPTURE */}
+        {/* MAIN DOSSIER GRID FOR PRINT/PDF CAPTURE */}
         <div ref={reportRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start bg-[#0F1012] p-2 rounded-3xl">
-          
-          {/* LEFT COLUMN: CANDIDATE SUMMARY & 5 STAGE MAIL ACTIONS */}
+
+          {/* FULL-WIDTH HIRING PIPELINE & ACTION BOXES */}
+          {(() => {
+            const stages = [
+              { key: "shortlisted", label: "Shortlisted" },
+              { key: "exam_invited", label: "Exam" },
+              { key: "exam_completed", label: "Evaluated" },
+              { key: "interview_scheduled", label: "Interview" },
+              { key: "hired", label: "Hired" }
+            ]
+            const currentIdx = stages.findIndex((s) => s.key === resume.hiringStatus)
+            const progressPercent = currentIdx <= 0 ? 0 : Math.round((currentIdx / (stages.length - 1)) * 100)
+
+            const actionBoxes = [
+              {
+                id: "shortlist",
+                title: "Shortlist Notice",
+                subtitle: "Send shortlist email",
+                icon: UserCheck,
+                classes:
+                  "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 hover:border-emerald-400/60 text-emerald-300 hover:shadow-[0_8px_24px_rgba(16,185,129,0.25)]",
+                iconColor: "text-emerald-400"
+              },
+              {
+                id: "exam_config",
+                title: "AI Exam",
+                subtitle: "Configure & invite",
+                icon: Sliders,
+                classes:
+                  "bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 hover:border-blue-400/60 text-blue-300 hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)]",
+                iconColor: "text-blue-400"
+              },
+              {
+                id: "round1_passed",
+                title: "Pass Round 1",
+                subtitle: "Jitsi schedule mail",
+                icon: FileCheck,
+                classes:
+                  "bg-violet-500/10 hover:bg-violet-500/20 border-violet-500/30 hover:border-violet-400/60 text-violet-300 hover:shadow-[0_8px_24px_rgba(139,92,246,0.28)]",
+                iconColor: "text-violet-400"
+              },
+              {
+                id: "interview",
+                title: "Video Interview",
+                subtitle: "Send direct room link",
+                icon: Video,
+                classes:
+                  "bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/30 hover:border-purple-400/60 text-purple-300 hover:shadow-[0_8px_24px_rgba(168,85,247,0.28)]",
+                iconColor: "text-purple-400"
+              },
+              {
+                id: "offer",
+                title: "Offer Letter",
+                subtitle: "Send official PDF offer",
+                icon: Award,
+                classes:
+                  "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 hover:border-amber-400/60 text-amber-300 hover:shadow-[0_8px_24px_rgba(245,158,11,0.25)]",
+                iconColor: "text-amber-400"
+              }
+            ]
+
+            return (
+              <div className="lg:col-span-12 bg-[#16171B] border border-[#272930] rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-mono uppercase text-violet-400 font-semibold">
+                    <Sparkles className="w-4 h-4" />
+                    <span>// Hiring Pipeline & Stage Actions</span>
+                  </div>
+                  <span className="text-zinc-300 text-[11px] font-mono uppercase px-3 py-1 rounded-full bg-white/5 border border-white/10">
+                    Stage: {resume.hiringStatus ? resume.hiringStatus.replace(/_/g, " ") : "indexed"}
+                  </span>
+                </div>
+
+                {/* Full-Width Progress Stepper */}
+                <div className="relative bg-white/[0.03] backdrop-blur-md border border-white/10 rounded-2xl p-4">
+                  <div className="relative flex items-center justify-between">
+                    <div className="absolute left-5 right-5 top-3.5 h-0.5 bg-zinc-800 rounded-full z-0" />
+                    <div
+                      className="absolute left-5 top-3.5 h-0.5 bg-gradient-to-r from-emerald-500 via-violet-500 to-indigo-400 rounded-full z-0 transition-all duration-500"
+                      style={{ width: `calc(${progressPercent}% - ${progressPercent > 0 ? "2.5rem" : "0px"})` }}
+                    />
+                    {stages.map((stage, idx) => {
+                      const isDone = currentIdx >= idx
+                      const isCurrent = currentIdx === idx
+                      return (
+                        <div key={stage.key} className="relative z-10 flex flex-col items-center text-center flex-1">
+                          <div
+                            className={`w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center border transition-all duration-300 ${
+                              isCurrent
+                                ? "bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.5)] scale-110"
+                                : isDone
+                                ? "bg-emerald-500/90 text-slate-950 border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
+                                : "bg-[#121318] text-zinc-500 border-zinc-700"
+                            }`}
+                          >
+                            {isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx + 1}
+                          </div>
+                          <span
+                            className={`text-[11px] mt-1.5 font-medium transition-colors duration-300 ${
+                              isCurrent ? "text-emerald-300 font-semibold" : isDone ? "text-zinc-300" : "text-zinc-500"
+                            }`}
+                          >
+                            {stage.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* 5-Column Horizontal Action Box Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {actionBoxes.map((box) => {
+                    const Icon = box.icon
+                    return (
+                      <button
+                        key={box.id}
+                        onClick={() => handleOpenStageModal(box.id)}
+                        className={`group p-4 rounded-2xl border text-left transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between gap-3 cursor-pointer ${box.classes}`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <div className="p-2 rounded-xl bg-white/5 border border-white/10 group-hover:scale-110 transition-transform duration-300">
+                            <Icon className={`w-4 h-4 ${box.iconColor}`} />
+                          </div>
+                          <Send className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-300" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold tracking-tight">{box.title}</div>
+                          <div className="text-[11px] opacity-75">{box.subtitle}</div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })()}
+
+          {/* LEFT COLUMN: STICKY CANDIDATE SUMMARY */}
           <motion.div
             initial={{ opacity: 0, x: -40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-5 space-y-6"
+            className="lg:col-span-5 space-y-6 lg:sticky lg:top-24 self-start"
           >
             {/* DOSSIER CARD */}
             <div className="bg-[#16171B] border border-[#272930] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl relative overflow-hidden">
@@ -930,144 +1067,6 @@ const CandidateDetails = () => {
                 </a>
               </div>
 
-              {/* HIRING PROGRESS TRACKER & BOX GRID ACTIONS */}
-              {(() => {
-                const stages = [
-                  { key: "shortlisted", label: "Shortlisted" },
-                  { key: "exam_invited", label: "Exam" },
-                  { key: "exam_completed", label: "Evaluated" },
-                  { key: "interview_scheduled", label: "Interview" },
-                  { key: "hired", label: "Hired" }
-                ]
-                const currentIdx = stages.findIndex((s) => s.key === resume.hiringStatus)
-
-                const actionBoxes = [
-                  {
-                    id: "shortlist",
-                    title: "Shortlist Notice",
-                    subtitle: "Send shortlist email",
-                    icon: UserCheck,
-                    classes:
-                      "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 hover:border-emerald-400/60 text-emerald-300 hover:shadow-[0_8px_24px_rgba(16,185,129,0.25)]",
-                    iconColor: "text-emerald-400"
-                  },
-                  {
-                    id: "exam_config",
-                    title: "AI Exam",
-                    subtitle: "Configure & invite",
-                    icon: Sliders,
-                    classes:
-                      "bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 hover:border-blue-400/60 text-blue-300 hover:shadow-[0_8px_24px_rgba(59,130,246,0.25)]",
-                    iconColor: "text-blue-400"
-                  },
-                  {
-                    id: "round1_passed",
-                    title: "Pass Round 1",
-                    subtitle: "Jitsi schedule mail",
-                    icon: FileCheck,
-                    classes:
-                      "bg-violet-500/10 hover:bg-violet-500/20 border-violet-500/30 hover:border-violet-400/60 text-violet-300 hover:shadow-[0_8px_24px_rgba(139,92,246,0.28)]",
-                    iconColor: "text-violet-400"
-                  },
-                  {
-                    id: "interview",
-                    title: "Video Interview",
-                    subtitle: "Send direct room link",
-                    icon: Video,
-                    classes:
-                      "bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/30 hover:border-purple-400/60 text-purple-300 hover:shadow-[0_8px_24px_rgba(168,85,247,0.28)]",
-                    iconColor: "text-purple-400"
-                  },
-                  {
-                    id: "offer",
-                    title: "Offer Letter",
-                    subtitle: "Send official PDF offer",
-                    icon: Award,
-                    classes:
-                      "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 hover:border-amber-400/60 text-amber-300 hover:shadow-[0_8px_24px_rgba(245,158,11,0.25)] sm:col-span-2",
-                    iconColor: "text-amber-400"
-                  }
-                ]
-
-                const progressPercent = currentIdx <= 0 ? 0 : Math.round((currentIdx / (stages.length - 1)) * 100)
-
-                return (
-                  <div className="space-y-4 pt-3 border-t border-[#272930]">
-                    <div className="flex items-center justify-between text-xs font-mono uppercase text-violet-400 font-semibold">
-                      <span>// Hiring Pipeline & Actions</span>
-                      <span className="text-zinc-400 text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10">
-                        {resume.hiringStatus ? resume.hiringStatus.replace(/_/g, " ") : "indexed"}
-                      </span>
-                    </div>
-
-                    {/* Visual Progress Stepper with Connecting Progress Line */}
-                    <div className="relative bg-white/[0.03] backdrop-blur-md border border-white/10 rounded-2xl p-3.5">
-                      <div className="relative flex items-center justify-between">
-                        {/* Background Track */}
-                        <div className="absolute left-4 right-4 top-3.5 h-0.5 bg-zinc-800 rounded-full z-0" />
-                        {/* Active Progress Fill */}
-                        <div
-                          className="absolute left-4 top-3.5 h-0.5 bg-gradient-to-r from-emerald-500 via-violet-500 to-indigo-400 rounded-full z-0 transition-all duration-500"
-                          style={{ width: `calc(${progressPercent}% - ${progressPercent > 0 ? "2rem" : "0px"})` }}
-                        />
-
-                        {stages.map((stage, idx) => {
-                          const isDone = currentIdx >= idx
-                          const isCurrent = currentIdx === idx
-                          return (
-                            <div key={stage.key} className="relative z-10 flex flex-col items-center text-center flex-1">
-                              <div
-                                className={`w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center border transition-all duration-300 ${
-                                  isCurrent
-                                    ? "bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 border-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.5)] scale-110"
-                                    : isDone
-                                    ? "bg-emerald-500/90 text-slate-950 border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
-                                    : "bg-[#121318] text-zinc-500 border-zinc-700"
-                                }`}
-                              >
-                                {isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx + 1}
-                              </div>
-                              <span
-                                className={`text-[10px] mt-1.5 font-medium transition-colors duration-300 ${
-                                  isCurrent ? "text-emerald-300 font-semibold" : isDone ? "text-zinc-300" : "text-zinc-500"
-                                }`}
-                              >
-                                {stage.label}
-                              </span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Responsive Box Grid with Micro-Interactions */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {actionBoxes.map((box) => {
-                        const Icon = box.icon
-                        return (
-                          <button
-                            key={box.id}
-                            onClick={() => handleOpenStageModal(box.id)}
-                            className={`group p-3.5 rounded-2xl border text-left transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between gap-2 cursor-pointer ${box.classes}`}
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <div className="p-1.5 rounded-xl bg-white/5 border border-white/10 group-hover:scale-110 transition-transform duration-300">
-                                <Icon className={`w-4 h-4 ${box.iconColor}`} />
-                              </div>
-                              <Send className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-300" />
-                            </div>
-                            <div>
-                              <div className="text-xs font-bold tracking-tight">{box.title}</div>
-                              <div className="text-[11px] opacity-75">{box.subtitle}</div>
-                            </div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })()}
-
               {/* EDITORIAL AI INSIGHT */}
               {resume.reason && (
                 <div className="bg-violet-950/20 border border-violet-800/40 rounded-2xl p-4 space-y-2 text-xs">
@@ -1106,13 +1105,14 @@ const CandidateDetails = () => {
 
           </motion.div>
 
-          {/* RIGHT COLUMN: PDF VIEWER / PARSED TEXT FALLBACK */}
+          {/* RIGHT COLUMN: PDF VIEWER / PARSED DATA + AI CANDIDATE INSIGHTS */}
           <motion.div
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-7 bg-[#16171B] border border-[#272930] rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col justify-start gap-4 lg:sticky lg:top-6 self-start min-h-[650px]"
+            className="lg:col-span-7 space-y-6"
           >
+            <div className="bg-[#16171B] border border-[#272930] rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col justify-start gap-4">
             
             {/* TAB SWITCHER: RESUME PDF vs PARSED DATA */}
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -1394,6 +1394,82 @@ const CandidateDetails = () => {
             </div>
               </>
             )}
+            </div>
+
+            {/* AI CANDIDATE INSIGHTS / INTERVIEW SCORECARD PANEL */}
+            <div className="bg-[#16171B] border border-[#272930] rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-mono uppercase text-violet-400 font-semibold">
+                  <Sparkles className="w-4 h-4" />
+                  <span>// AI Candidate Insights & Scorecard</span>
+                </div>
+                <span className="text-[11px] font-mono text-zinc-400 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10">
+                  {resume.roleCategory || "Software Engineering"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Exam Integrity Score Card */}
+                <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase text-zinc-400">Exam Integrity Score</span>
+                    <ShieldAlert className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className={`text-2xl font-extrabold font-mono ${
+                      (examData?.integrityScore ?? 100) >= 85
+                        ? "text-emerald-400"
+                        : (examData?.integrityScore ?? 100) >= 60
+                        ? "text-amber-400"
+                        : "text-rose-400"
+                    }`}>
+                      {examData?.integrityScore ?? 100}%
+                    </span>
+                    <span className="text-[11px] text-zinc-400">
+                      {examData ? "Proctored Session" : "No Exam Taken Yet"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] text-zinc-400 pt-1 border-t border-white/10">
+                    <span>Tab Switches: <strong className="text-zinc-200">{examData?.tabSwitchCount ?? 0}</strong></span>
+                    <span>•</span>
+                    <span>Webcam Flags: <strong className="text-zinc-200">{examData?.webcamViolationCount ?? 0}</strong></span>
+                  </div>
+                </div>
+
+                {/* Top Skills Match Card */}
+                <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase text-zinc-400">Top Skills Match</span>
+                    <Award className="w-4 h-4 text-violet-400" />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {resume.skills && resume.skills.length > 0 ? (
+                      resume.skills.slice(0, 6).map((skill, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-200 text-[11px] font-medium"
+                        >
+                          {skill}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-zinc-500">No skills indexed yet.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Summary Card */}
+              <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center gap-2 text-[11px] font-mono uppercase text-indigo-300">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>AI Summary & Evaluation</span>
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  {examData?.aiFeedback || resume.summary || resume.reason || "AI summary will appear once the candidate profile or assessment is evaluated."}
+                </p>
+              </div>
+            </div>
 
           </motion.div>
 
