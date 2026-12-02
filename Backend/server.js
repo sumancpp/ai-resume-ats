@@ -469,11 +469,12 @@ ${text}
                 try {
                     const aiPromise = geminiModel.generateContent(extractionPrompt)
                     const timeoutPromise = new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error("Gemini Timeout")), 9000)
+                        setTimeout(() => reject(new Error("Gemini Timeout")), 12000)
                     )
                     const aiResult = await Promise.race([aiPromise, timeoutPromise])
-                    const cleanedJson = aiResult.response.text().replace(/```json|```/g, "").trim()
-                    const parsed = JSON.parse(cleanedJson)
+                    const rawAiText = aiResult.response.text().replace(/```json|```/g, "").trim()
+                    const jsonMatch = rawAiText.match(/\{[\s\S]*\}/)
+                    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawAiText)
 
                     summary = (parsed.summary || "").trim()
                     if (Array.isArray(parsed.skills)) {
@@ -491,6 +492,7 @@ ${text}
                         }))
                     }
                 } catch (aiError) {
+                    console.warn("[UPLOAD AI PARSE FALLBACK]:", aiError.message)
                     summary = extractedSkills.length > 0
                         ? `Experienced profile with technical skills in ${extractedSkills.slice(0, 5).join(", ")}.`
                         : "Professional candidate profile."
