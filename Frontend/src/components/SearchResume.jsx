@@ -795,17 +795,33 @@ const SearchResume = () => {
             </div>
 
             {searchLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="bg-[#16171B] border border-[#272930] rounded-3xl p-6 space-y-4 animate-pulse">
-                    <div className="flex justify-between items-center">
-                      <div className="w-32 h-6 bg-zinc-800 rounded" />
-                      <div className="w-12 h-6 bg-zinc-800 rounded-full" />
+              <div className="space-y-6">
+                <div className="flex items-center justify-center gap-2.5 text-xs font-mono text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded-full px-4 py-2 w-fit mx-auto">
+                  <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
+                  <span>Gemini AI is semantically matching candidate profiles...</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="bg-[#16171B] border border-[#272930] rounded-3xl p-6 space-y-4 animate-pulse">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-zinc-800" />
+                          <div className="space-y-2">
+                            <div className="w-28 h-4 bg-zinc-800 rounded" />
+                            <div className="w-20 h-3 bg-zinc-800/60 rounded" />
+                          </div>
+                        </div>
+                        <div className="w-12 h-6 bg-zinc-800 rounded-full" />
+                      </div>
+                      <div className="flex gap-2">
+                        <div className="w-14 h-5 bg-zinc-800/70 rounded-full" />
+                        <div className="w-16 h-5 bg-zinc-800/70 rounded-full" />
+                        <div className="w-12 h-5 bg-zinc-800/70 rounded-full" />
+                      </div>
+                      <div className="w-full h-16 bg-zinc-800/40 rounded-xl" />
                     </div>
-                    <div className="w-24 h-4 bg-zinc-800/60 rounded" />
-                    <div className="w-full h-16 bg-zinc-800/40 rounded-xl" />
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             ) : resumes.length === 0 ? (
               <div className="bg-[#16171B] border border-[#272930] rounded-3xl p-12 text-center space-y-4 max-w-xl mx-auto">

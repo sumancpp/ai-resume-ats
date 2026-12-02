@@ -57,6 +57,7 @@ const CandidateDetails = () => {
 
   const initialResume = location.state
   const candidateId = routeId || searchParams.get("id") || (initialResume?._id) || localStorage.getItem("talent_ai_active_candidate_id")
+  const [rightTab, setRightTab] = useState("pdf")
 
   const [resume, setResume] = useState(initialResume)
   const [loadingCandidate, setLoadingCandidate] = useState(!initialResume && Boolean(candidateId))
@@ -929,87 +930,117 @@ const CandidateDetails = () => {
                 </a>
               </div>
 
-              {/* 5 STAGE RECRUITER MAIL BUTTONS */}
-              <div className="space-y-3 pt-2 border-t border-[#272930]">
-                <div className="flex items-center justify-between text-xs font-mono uppercase text-violet-400 font-semibold">
-                  <span>// Candidate Stage Email Actions</span>
-                  <span className="text-zinc-500 text-[10px]">Individual Stage Mail</span>
-                </div>
+              {/* HIRING PROGRESS TRACKER & BOX GRID ACTIONS */}
+              {(() => {
+                const stages = [
+                  { key: "shortlisted", label: "Shortlisted" },
+                  { key: "exam_invited", label: "Exam" },
+                  { key: "exam_completed", label: "Evaluated" },
+                  { key: "interview_scheduled", label: "Interview" },
+                  { key: "hired", label: "Hired" }
+                ]
+                const currentIdx = stages.findIndex((s) => s.key === resume.hiringStatus)
 
-                <div className="grid grid-cols-1 gap-2">
-                  
-                  {/* Button 1: Shortlist Notice */}
-                  <button
-                    onClick={() => handleOpenStageModal("shortlist")}
-                    className="w-full py-2.5 px-4 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold text-xs flex items-center justify-between transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <UserCheck className="w-4 h-4 text-indigo-400" />
-                      <span>1. Shortlist Notice Email</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-indigo-400">
-                      <Send className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
+                const actionBoxes = [
+                  {
+                    id: "shortlist",
+                    title: "Shortlist Notice",
+                    subtitle: "Send shortlist email",
+                    icon: UserCheck,
+                    classes: "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-300",
+                    iconColor: "text-emerald-400"
+                  },
+                  {
+                    id: "exam_config",
+                    title: "AI Exam",
+                    subtitle: "Configure & invite",
+                    icon: Sliders,
+                    classes: "bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/30 text-blue-300",
+                    iconColor: "text-blue-400"
+                  },
+                  {
+                    id: "round1_passed",
+                    title: "Pass Round 1",
+                    subtitle: "Jitsi schedule mail",
+                    icon: FileCheck,
+                    classes: "bg-violet-500/10 hover:bg-violet-500/20 border-violet-500/30 text-violet-300",
+                    iconColor: "text-violet-400"
+                  },
+                  {
+                    id: "interview",
+                    title: "Video Interview",
+                    subtitle: "Send direct room link",
+                    icon: Video,
+                    classes: "bg-purple-500/10 hover:bg-purple-500/20 border-purple-500/30 text-purple-300",
+                    iconColor: "text-purple-400"
+                  },
+                  {
+                    id: "offer",
+                    title: "Offer Letter",
+                    subtitle: "Send official PDF offer",
+                    icon: Award,
+                    classes: "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300 sm:col-span-2",
+                    iconColor: "text-amber-400"
+                  }
+                ]
 
-                  {/* Button 2: Custom & AI Exam Configurator */}
-                  <button
-                    onClick={() => handleOpenStageModal("exam_config")}
-                    className="w-full py-2.5 px-4 rounded-2xl bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold text-xs flex items-center justify-between transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Sliders className="w-4 h-4 text-violet-400" />
-                      <span>2. Custom AI Exam Configurator</span>
+                return (
+                  <div className="space-y-4 pt-3 border-t border-[#272930]">
+                    <div className="flex items-center justify-between text-xs font-mono uppercase text-violet-400 font-semibold">
+                      <span>// Hiring Pipeline & Actions</span>
+                      <span className="text-zinc-500 text-[10px]">
+                        {resume.hiringStatus ? resume.hiringStatus.replace(/_/g, " ") : "indexed"}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1 text-violet-400">
-                      <Send className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
 
-                  {/* Button 3: Pass Round 1 & Schedule Interview */}
-                  <button
-                    onClick={() => handleOpenStageModal("round1_passed")}
-                    className="w-full py-2.5 px-4 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold text-xs flex items-center justify-between transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <FileCheck className="w-4 h-4 text-emerald-400" />
-                      <span>3. Pass Round 1 & Jitsi Schedule</span>
+                    {/* Visual Progress Stepper */}
+                    <div className="flex items-center justify-between bg-[#0F1012] border border-[#272930] rounded-2xl p-3">
+                      {stages.map((stage, idx) => {
+                        const isDone = currentIdx >= idx
+                        return (
+                          <div key={stage.key} className="flex-1 flex flex-col items-center text-center relative">
+                            <div
+                              className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center border ${
+                                isDone
+                                  ? "bg-emerald-500 text-slate-950 border-emerald-400"
+                                  : "bg-zinc-900 text-zinc-500 border-zinc-700"
+                              }`}
+                            >
+                              {idx + 1}
+                            </div>
+                            <span className={`text-[10px] mt-1 font-medium ${isDone ? "text-emerald-300" : "text-zinc-500"}`}>
+                              {stage.label}
+                            </span>
+                          </div>
+                        )
+                      })}
                     </div>
-                    <div className="flex items-center gap-1 text-emerald-400">
-                      <Send className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
 
-                  {/* Button 4: Direct Video Interview Link */}
-                  <button
-                    onClick={() => handleOpenStageModal("interview")}
-                    className="w-full py-2.5 px-4 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold text-xs flex items-center justify-between transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Video className="w-4 h-4 text-cyan-400" />
-                      <span>4. Direct Video Interview Link Email</span>
+                    {/* Responsive Box Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {actionBoxes.map((box) => {
+                        const Icon = box.icon
+                        return (
+                          <button
+                            key={box.id}
+                            onClick={() => handleOpenStageModal(box.id)}
+                            className={`p-3.5 rounded-2xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${box.classes}`}
+                          >
+                            <div className="flex items-center justify-between w-full">
+                              <Icon className={`w-5 h-5 ${box.iconColor}`} />
+                              <Send className="w-3.5 h-3.5 opacity-70" />
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold">{box.title}</div>
+                              <div className="text-[11px] opacity-75">{box.subtitle}</div>
+                            </div>
+                          </button>
+                        )
+                      })}
                     </div>
-                    <div className="flex items-center gap-1 text-cyan-400">
-                      <Send className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
-
-                  {/* Button 5: Final Offer Letter */}
-                  <button
-                    onClick={() => handleOpenStageModal("offer")}
-                    className="w-full py-2.5 px-4 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold text-xs flex items-center justify-between transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Award className="w-4 h-4 text-amber-400" />
-                      <span>5. Send Official Offer Letter Email</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-amber-400">
-                      <Send className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
-
-                </div>
-              </div>
+                  </div>
+                )
+              })()}
 
               {/* EDITORIAL AI INSIGHT */}
               {resume.reason && (
@@ -1057,6 +1088,92 @@ const CandidateDetails = () => {
             className="lg:col-span-7 bg-[#16171B] border border-[#272930] rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col justify-start gap-4 lg:sticky lg:top-6 self-start min-h-[650px]"
           >
             
+            {/* TAB SWITCHER: RESUME PDF vs PARSED DATA */}
+            <div className="flex items-center gap-2 bg-[#0F1012] p-1 rounded-2xl border border-[#272930] w-fit">
+              <button
+                onClick={() => setRightTab("pdf")}
+                className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  rightTab === "pdf" ? "bg-violet-600 text-white shadow" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Resume PDF
+              </button>
+              <button
+                onClick={() => setRightTab("parsed")}
+                className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  rightTab === "parsed" ? "bg-violet-600 text-white shadow" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Parsed Data
+              </button>
+            </div>
+
+            {rightTab === "parsed" ? (
+              <div className="space-y-6 pt-2">
+                <div className="space-y-3">
+                  <h4 className="text-xs font-mono uppercase tracking-wider text-violet-400 font-semibold flex items-center gap-2">
+                    <Award className="w-4 h-4" />
+                    <span>Extracted Skills ({resume.skills?.length || 0})</span>
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {resume.skills && resume.skills.length > 0 ? (
+                      resume.skills.map((skill, idx) => {
+                        const colors = [
+                          "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+                          "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+                          "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+                          "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                        ]
+                        return (
+                          <span
+                            key={idx}
+                            className={`px-3 py-1 rounded-full border text-xs font-medium ${colors[idx % colors.length]}`}
+                          >
+                            {skill}
+                          </span>
+                        )
+                      })
+                    ) : (
+                      <span className="text-zinc-500 text-xs">No skills extracted.</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-mono uppercase tracking-wider text-violet-400 font-semibold flex items-center gap-2">
+                    <Code2 className="w-4 h-4" />
+                    <span>Extracted Projects ({resume.projects?.length || 0})</span>
+                  </h4>
+                  {resume.projects && resume.projects.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-3">
+                      {resume.projects.map((proj, idx) => (
+                        <div key={idx} className="bg-[#0F1012] border border-[#272930] rounded-2xl p-4 space-y-2">
+                          <h5 className="text-sm font-bold text-white">{proj.title}</h5>
+                          {proj.description && (
+                            <p className="text-xs text-zinc-400 leading-relaxed">{proj.description}</p>
+                          )}
+                          {proj.techStack && proj.techStack.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {proj.techStack.map((tech, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className="px-2 py-0.5 rounded-md bg-violet-500/10 border border-violet-500/20 text-violet-300 text-[11px]"
+                                >
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500">No structured projects extracted for this resume.</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
             {/* VIEW CONTROLS & TOOLBAR */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#272930] pb-4 mb-0 text-xs text-zinc-400">
               <div className="flex items-center space-x-2">
@@ -1223,6 +1340,8 @@ const CandidateDetails = () => {
                 </div>
               )}
             </div>
+              </>
+            )}
 
           </motion.div>
 

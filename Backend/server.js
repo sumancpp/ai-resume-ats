@@ -445,26 +445,51 @@ app.post(
                 // Auto Role Category Detection
                 const roleCategory = detectRoleCategory(extractedSkills, text)
 
-                // AI Summary
+                // AI Summary, Skills & Projects Extraction
                 const geminiModel = getGeminiModel()
-                const summaryPrompt = `
-Analyze this resume and generate a short professional summary.
-Rules:
-- Maximum 2 lines
-- Mention skills and experience
-- Plain text only
+                const extractionPrompt = `
+Extract structured data from this resume. Return ONLY valid JSON (no markdown fences):
+{
+  "summary": "Maximum 2-line professional summary mentioning skills and experience",
+  "skills": ["Skill1", "Skill2"],
+  "projects": [
+    {
+      "title": "Project Name",
+      "techStack": ["Tech1", "Tech2"],
+      "description": "1-2 sentence summary of what was built"
+    }
+  ]
+}
 
 Resume:
 ${text}
 `
                 let summary = ""
+                let aiProjects = []
                 try {
-                    const summaryPromise = geminiModel.generateContent(summaryPrompt)
+                    const aiPromise = geminiModel.generateContent(extractionPrompt)
                     const timeoutPromise = new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error("Gemini Timeout")), 7000)
+                        setTimeout(() => reject(new Error("Gemini Timeout")), 9000)
                     )
-                    const summaryResult = await Promise.race([summaryPromise, timeoutPromise])
-                    summary = summaryResult.response.text().trim()
+                    const aiResult = await Promise.race([aiPromise, timeoutPromise])
+                    const cleanedJson = aiResult.response.text().replace(/```json|```/g, "").trim()
+                    const parsed = JSON.parse(cleanedJson)
+
+                    summary = (parsed.summary || "").trim()
+                    if (Array.isArray(parsed.skills)) {
+                        parsed.skills.forEach((s) => {
+                            if (typeof s === "string" && s.trim() && !extractedSkills.includes(s.trim())) {
+                                extractedSkills.push(s.trim())
+                            }
+                        })
+                    }
+                    if (Array.isArray(parsed.projects)) {
+                        aiProjects = parsed.projects.map((p) => ({
+                            title: p.title || "Untitled Project",
+                            techStack: Array.isArray(p.techStack) ? p.techStack : [],
+                            description: p.description || ""
+                        }))
+                    }
                 } catch (aiError) {
                     summary = extractedSkills.length > 0
                         ? `Experienced profile with technical skills in ${extractedSkills.slice(0, 5).join(", ")}.`
@@ -482,6 +507,7 @@ ${text}
                     name,
                     email,
                     skills: extractedSkills,
+                    projects: aiProjects,
                     cgpa,
                     college,
                     summary,
@@ -605,6 +631,60 @@ app.get("/ai-search", protect, async (req, res) => {
             })
         }
 
+        // 1. Gemini Semantic Search (8-second timeout, falls back to keyword scorer on failure)
+        try {
+            const candidateSummaries = userResumes.map((r) => ({
+                id: r._id.toString(),
+                name: r.name,
+                roleCategory: r.roleCategory,
+                skills: r.skills || [],
+                cgpa: r.cgpa,
+                summary: r.summary || (r.resumeText || "").slice(0, 400)
+            }))
+
+            const geminiModel = getGeminiModel()
+            const semanticPrompt = `
+You are an expert technical recruiter. Rank candidates semantically for the search query.
+Understand synonyms and context (e.g., "React dev" matches "Frontend Engineer" with React/Next.js/TypeScript skills).
+Query: "${rawUserQuery}"
+
+Candidates JSON:
+${JSON.stringify(candidateSummaries)}
+
+Return ONLY a valid JSON array (no markdown fences) of matching candidates sorted by relevance descending:
+[{"id": "...", "score": 0-100, "reason": "1 concise sentence explaining semantic fit"}]
+Exclude candidates with score < 35.
+`
+            const aiResult = await Promise.race([
+                geminiModel.generateContent(semanticPrompt),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("Gemini Search Timeout")), 8000))
+            ])
+            const rawJson = aiResult.response.text().replace(/```json|```/g, "").trim()
+            const aiMatches = JSON.parse(rawJson)
+
+            if (Array.isArray(aiMatches)) {
+                const resumeMap = new Map(userResumes.map((r) => [r._id.toString(), r]))
+                const semanticResumes = aiMatches
+                    .filter((m) => resumeMap.has(m.id))
+                    .map((m) => {
+                        const doc = resumeMap.get(m.id).toObject()
+                        doc.score = m.score
+                        doc.reason = m.reason
+                        return doc
+                    })
+
+                return res.json({
+                    success: true,
+                    count: semanticResumes.length,
+                    totalUserResumes: userResumes.length,
+                    resumes: semanticResumes
+                })
+            }
+        } catch (aiSearchErr) {
+            console.warn("[AI SEARCH FALLBACK] Using keyword scorer:", aiSearchErr.message)
+        }
+
+        // 2. Fallback: Keyword-based scoring
         // Extract key technical tokens from query (preserving C, C++, C#, .NET)
         const rawTokens = userQueryLower.split(/[\s,;&/]+/)
         const queryTechKeywords = rawTokens.filter((token) => token.length >= 1 && !STOP_WORDS.has(token))

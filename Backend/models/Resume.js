@@ -23,6 +23,14 @@ const resumeSchema = new mongoose.Schema({
         }
     ],
 
+    projects: [
+        {
+            title: { type: String },
+            techStack: [{ type: String }],
+            description: { type: String }
+        }
+    ],
+
     cgpa: {
         type: Number
     },

@@ -310,7 +310,7 @@ export const runCodeTest = async (req, res) => {
 export const submitExam = async (req, res) => {
     try {
         const { token } = req.params
-        const { answers, codeSubmissions } = req.body
+        const { answers, codeSubmissions, proctoringMetrics } = req.body
 
         const exam = await Exam.findOne({ token })
         if (!exam) {
@@ -362,6 +362,22 @@ export const submitExam = async (req, res) => {
         exam.aiFeedback = evalResult.aiFeedback
         exam.status = "completed"
         exam.timer.submittedAt = new Date()
+
+        if (proctoringMetrics) {
+            exam.tabSwitchCount = Math.max(exam.tabSwitchCount || 0, proctoringMetrics.tabSwitchCount || 0)
+            exam.webcamViolationCount = Math.max(exam.webcamViolationCount || 0, proctoringMetrics.webcamViolationCount || 0)
+        }
+
+        const tabPenalty = (exam.tabSwitchCount || 0) * 10
+        const pastePenalty = (exam.pasteCount || 0) * 15
+        const fsPenalty = (exam.fullscreenExitCount || 0) * 15
+        const webcamPenalty = (exam.webcamViolationCount || 0) * 15
+        const otherLogsCount = (exam.proctoringLogs || []).filter((l) =>
+            ["RIGHT_CLICK", "RESTRICTED_KEY", "COPY_ATTEMPT"].includes(l.eventType)
+        ).length
+        const totalDeduction = tabPenalty + pastePenalty + fsPenalty + webcamPenalty + otherLogsCount * 5
+        exam.integrityScore = Math.max(0, 100 - totalDeduction)
+
         await exam.save()
 
         // Update candidate resume
@@ -374,6 +390,7 @@ export const submitExam = async (req, res) => {
         res.json({
             success: true,
             score: evalResult.score,
+            integrityScore: exam.integrityScore,
             aiFeedback: evalResult.aiFeedback,
             message: "Exam submitted successfully! Evaluation complete."
         })
@@ -1074,7 +1091,12 @@ export const logProctoringEvent = async (req, res) => {
             exam.pasteCount = (exam.pasteCount || 0) + 1
         } else if (eventType === "EXIT_FULLSCREEN") {
             exam.fullscreenExitCount = (exam.fullscreenExitCount || 0) + 1
-        } else if (eventType === "WEBCAM_VIOLATION" || eventType === "FACE_NOT_DETECTED") {
+        } else if (
+            eventType === "WEBCAM_VIOLATION" ||
+            eventType === "FACE_NOT_DETECTED" ||
+            eventType === "WEBCAM_DENIED" ||
+            eventType === "WEBCAM_OFF"
+        ) {
             exam.webcamViolationCount = (exam.webcamViolationCount || 0) + 1
         }
 
@@ -1111,6 +1133,7 @@ export const logProctoringEvent = async (req, res) => {
             success: true,
             integrityScore: exam.integrityScore,
             tabSwitchCount: exam.tabSwitchCount,
+            webcamViolationCount: exam.webcamViolationCount,
             pasteCount: exam.pasteCount,
             fullscreenExitCount: exam.fullscreenExitCount
         })

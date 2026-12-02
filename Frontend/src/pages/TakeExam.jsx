@@ -55,9 +55,14 @@ export default function TakeExam() {
 
     // Phase 3: WebCam & Audio AI Proctoring State
     const videoRef = useRef(null)
+    const preExamVideoRef = useRef(null)
+    const streamRef = useRef(null)
     const canvasRef = useRef(null)
+    const [cameraGranted, setCameraGranted] = useState(false)
     const [isWebcamActive, setIsWebcamActive] = useState(false)
     const [webcamError, setWebcamError] = useState("")
+    const [tabSwitchCount, setTabSwitchCount] = useState(0)
+    const [webcamViolationCount, setWebcamViolationCount] = useState(0)
 
     // Helper to send proctoring logs & snapshots to backend
     const logProctoringEvent = async (eventType, details, imageData = null) => {
@@ -100,6 +105,7 @@ export default function TakeExam() {
 
         const handleVisibilityChange = () => {
             if (document.hidden) {
+                setTabSwitchCount((prev) => prev + 1)
                 setStrikes((prev) => prev + 1)
                 toast.error("⚠️ Security Warning: Tab switch / background window detected! Event logged.", { duration: 4000 })
                 logProctoringEvent("TAB_SWITCH", "Candidate switched tab or minimized window")
@@ -264,31 +270,80 @@ export default function TakeExam() {
         }
     }
 
-    const initWebcam = async () => {
+    const requestCameraPermission = async () => {
+        setWebcamError("")
         try {
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 320 }, height: { ideal: 240 } },
-                    audio: false
-                })
-                if (videoRef.current) {
-                    videoRef.current.srcObject = stream
-                }
-                setIsWebcamActive(true)
-                toast.success("🔴 Live AI Video Proctor activated successfully.")
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error("Browser does not support camera access.")
             }
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 320 }, height: { ideal: 240 } },
+                audio: false
+            })
+            streamRef.current = stream
+            if (preExamVideoRef.current) {
+                preExamVideoRef.current.srcObject = stream
+            }
+            setCameraGranted(true)
+            setIsWebcamActive(true)
+            toast.success("🔴 Live AI Video Proctor verified successfully.")
+            return true
         } catch (err) {
             console.warn("Webcam access error:", err)
-            setWebcamError("Camera access denied or unreadable.")
+            setCameraGranted(false)
+            setIsWebcamActive(false)
+            setWebcamError("Camera permission is mandatory to start this proctored assessment.")
             toast.error("⚠️ Camera permission required for proctored assessment.", { duration: 5000 })
             logProctoringEvent("WEBCAM_DENIED", "Candidate camera permission was denied or unreadable")
+            return false
         }
     }
 
+    // Monitor active webcam stream & attach to PiP video feed during exam
+    useEffect(() => {
+        if (!examStarted || completed) return
+
+        if (videoRef.current && streamRef.current) {
+            videoRef.current.srcObject = streamRef.current
+        }
+
+        const track = streamRef.current?.getVideoTracks()?.[0]
+        const handleCameraOff = () => {
+            setIsWebcamActive(false)
+            setWebcamViolationCount((prev) => prev + 1)
+            setStrikes((prev) => prev + 1)
+            toast.error("🚨 Camera turned off or disconnected! Violation logged.")
+            logProctoringEvent("WEBCAM_OFF", "Candidate webcam stream ended or was disabled mid-exam")
+        }
+
+        if (track) {
+            track.addEventListener("ended", handleCameraOff)
+        }
+
+        const healthCheck = setInterval(() => {
+            const currentTrack = streamRef.current?.getVideoTracks()?.[0]
+            if (!currentTrack || currentTrack.readyState !== "live" || !currentTrack.enabled) {
+                if (isWebcamActive) {
+                    handleCameraOff()
+                }
+            }
+        }, 5000)
+
+        return () => {
+            if (track) {
+                track.removeEventListener("ended", handleCameraOff)
+            }
+            clearInterval(healthCheck)
+        }
+    }, [examStarted, completed, isWebcamActive])
+
     const startExamNow = async () => {
+        if (!cameraGranted || !streamRef.current) {
+            const granted = await requestCameraPermission()
+            if (!granted) return
+        }
         try {
             await requestFullscreenMode()
-            await initWebcam()
             const backendUrl = getBackendUrl()
             await axios.post(`${backendUrl}/api/exams/start/${token}`)
             setExamStarted(true)
@@ -380,7 +435,8 @@ export default function TakeExam() {
 
             const res = await axios.post(`${backendUrl}/api/exams/submit/${token}`, {
                 answers,
-                codeSubmissions: formattedCodeSubmissions
+                codeSubmissions: formattedCodeSubmissions,
+                proctoringMetrics: { tabSwitchCount, webcamViolationCount }
             })
 
             setCompleted(true)
@@ -498,12 +554,47 @@ export default function TakeExam() {
                         </ul>
                     </div>
 
+                    {/* Mandatory Pre-Exam Camera Gate */}
+                    <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row items-center gap-4">
+                        <div className="w-40 h-28 bg-slate-900 rounded-xl overflow-hidden border border-slate-700 flex items-center justify-center shrink-0">
+                            {cameraGranted ? (
+                                <video
+                                    ref={preExamVideoRef}
+                                    autoPlay
+                                    playsInline
+                                    muted
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <Camera className="w-8 h-8 text-slate-600" />
+                            )}
+                        </div>
+                        <div className="flex-1 space-y-2 text-center sm:text-left">
+                            <p className="text-sm font-semibold text-white">
+                                Mandatory Webcam Check {cameraGranted ? "✅ Ready" : "⚠️ Required"}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                                {webcamError || "Please grant camera access to verify your proctored session before starting."}
+                            </p>
+                            {!cameraGranted && (
+                                <button
+                                    type="button"
+                                    onClick={requestCameraPermission}
+                                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-semibold cursor-pointer transition-all"
+                                >
+                                    Enable Camera Permission
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                     <button
                         onClick={startExamNow}
-                        className="w-full py-4 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-3 transition-all transform active:scale-95 cursor-pointer text-lg"
+                        disabled={!cameraGranted}
+                        className="w-full py-4 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-3 transition-all transform active:scale-95 cursor-pointer text-lg"
                     >
                         <Play className="w-5 h-5 fill-current" />
-                        Enter Secure Fullscreen & Start Exam
+                        {cameraGranted ? "Enter Secure Fullscreen & Start Exam" : "Enable Camera to Start Exam"}
                     </button>
                 </div>
             </div>
@@ -770,6 +861,26 @@ export default function TakeExam() {
 
             {/* HIDDEN SNAPSHOT CANVAS */}
             <canvas ref={canvasRef} className="hidden" />
+
+            {/* FLOATING PICTURE-IN-PICTURE WEBCAM FEED */}
+            <div className="fixed bottom-5 right-5 z-50 w-44 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-2 shadow-2xl">
+                <div className="flex items-center justify-between px-1 pb-1.5 text-[10px] font-mono font-bold">
+                    <span className={`flex items-center gap-1.5 ${isWebcamActive ? "text-emerald-400" : "text-rose-400"}`}>
+                        <span className={`w-2 h-2 rounded-full ${isWebcamActive ? "bg-rose-500 animate-ping" : "bg-rose-600"}`} />
+                        {isWebcamActive ? "PROCTOR LIVE" : "CAM OFF"}
+                    </span>
+                    <Camera className="w-3.5 h-3.5 text-indigo-400" />
+                </div>
+                <div className="w-full h-24 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                    <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-cover"
+                    />
+                </div>
+            </div>
         </div>
     )
 }
