@@ -863,15 +863,15 @@ export default function TakeExam() {
             <canvas ref={canvasRef} className="hidden" />
 
             {/* FLOATING PICTURE-IN-PICTURE WEBCAM FEED */}
-            <div className="fixed bottom-5 right-5 z-50 w-44 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-2 shadow-2xl">
-                <div className="flex items-center justify-between px-1 pb-1.5 text-[10px] font-mono font-bold">
+            <div className="fixed top-24 right-6 z-[100] w-36 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-1.5 shadow-2xl">
+                <div className="flex items-center justify-between px-1 pb-1 text-[10px] font-mono font-bold">
                     <span className={`flex items-center gap-1.5 ${isWebcamActive ? "text-emerald-400" : "text-rose-400"}`}>
-                        <span className={`w-2 h-2 rounded-full ${isWebcamActive ? "bg-rose-500 animate-ping" : "bg-rose-600"}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${isWebcamActive ? "bg-rose-500 animate-ping" : "bg-rose-600"}`} />
                         {isWebcamActive ? "PROCTOR LIVE" : "CAM OFF"}
                     </span>
-                    <Camera className="w-3.5 h-3.5 text-indigo-400" />
+                    <Camera className="w-3 h-3 text-indigo-400" />
                 </div>
-                <div className="w-full h-24 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                <div className="w-full h-20 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
                     <video
                         ref={videoRef}
                         autoPlay
